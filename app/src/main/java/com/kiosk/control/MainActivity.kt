@@ -183,6 +183,7 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
+                // সার্ভিস বন্ধ করে দিলে আর ওভারলে থাকবে না
                 stopService(Intent(this, KioskService::class.java))
                 finishAffinity()
                 System.exit(0)
