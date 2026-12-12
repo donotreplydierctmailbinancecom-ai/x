@@ -65,7 +65,8 @@ class MainActivity : AppCompatActivity() {
         val overlay = Settings.canDrawOverlays(this)
         val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
         val battery = isIgnoringBatteryOptimizations()
-        return overlay && writeSettings && battery
+        val accessibility = isAccessibilityServiceEnabled()
+        return overlay && writeSettings && battery && accessibility
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {
@@ -75,6 +76,12 @@ class MainActivity : AppCompatActivity() {
         } else {
             true
         }
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        return enabled?.contains(service) == true
     }
 
     private fun showPermissionScreen() {
@@ -93,13 +100,17 @@ class MainActivity : AppCompatActivity() {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 intent.data = Uri.parse("package:$packageName")
                 startActivityForResult(intent, 103)
+            } else if (!isAccessibilityServiceEnabled()) {
+                Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                startActivityForResult(intent, 104)
             }
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode in 101..103) {
+        if (requestCode in 101..104) {
             if (hasAllPermissions()) {
                 startKioskMode()
             } else {
