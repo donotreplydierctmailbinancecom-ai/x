@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
+        if (hasFocus && !isUnlocked) {
             hideSystemBars()
         }
     }
@@ -161,7 +161,7 @@ class MainActivity : AppCompatActivity() {
 
         for ((id, digit) in buttons) {
             findViewById<Button>(id).setOnClickListener {
-                if (enteredPassword.length < 8) {
+                if (enteredPassword.length < 8 && !isUnlocked) {
                     enteredPassword.append(digit)
                     updateDisplay()
                 }
@@ -169,22 +169,46 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnClear).setOnClickListener {
-            enteredPassword.clear()
-            updateDisplay()
+            if (!isUnlocked) {
+                enteredPassword.clear()
+                updateDisplay()
+            }
         }
 
         findViewById<Button>(R.id.btnUnlock).setOnClickListener {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                finishAffinity()
-                System.exit(0)
+                // এখানে Force Stop না করে একটি Welcome স্ক্রিন দেখানো হবে
+                showUnlockedScreen()
             } else {
                 Toast.makeText(this, "ACCESS DENIED", Toast.LENGTH_SHORT).show()
                 enteredPassword.clear()
                 updateDisplay()
             }
         }
+    }
+
+    private fun showUnlockedScreen() {
+        // আনলক সফল হলে একটি নতুন স্ক্রিন দেখাবে
+        val unlockedView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(0xFF00CC00.toInt()) // সবুজ রঙ
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+            
+            val textView = TextView(this@MainActivity).apply {
+                text = "ACCESS GRANTED\n\nWelcome!"
+                textSize = 32f
+                setTextColor(0xFFFFFFFF.toInt())
+                gravity = android.view.Gravity.CENTER
+            }
+            addView(textView)
+        }
+        setContentView(unlockedView)
     }
 
     private fun updateDisplay() {
