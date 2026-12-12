@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">System Security</string>
-    <string name="accessibility_description">Required to prevent the user from leaving the kiosk app.</string>
+    <string name="accessibility_description">Required for kiosk mode to prevent leaving the app.</string>
 </resources>
