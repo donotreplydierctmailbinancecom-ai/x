@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lockImage: ImageView
     
     private var enteredPassword = StringBuilder()
-    private var correctPassword = "1234" // ডিফল্ট, Firebase থেকে আপডেট হবে
+    private var correctPassword = "1234" 
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private var isUnlocked = false
 
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var deviceId: String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +77,8 @@ class MainActivity : AppCompatActivity() {
 
         networkMonitor = NetworkMonitor(this)
         networkMonitor?.start()
+
+        deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
 
         if (hasAllPermissions()) {
             fetchFirebaseDataAndStart()
@@ -154,16 +157,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ==========================================
-    // ১. Firebase থেকে ডাটা লোড করা
-    // ==========================================
     private fun fetchFirebaseDataAndStart() {
         val database = FirebaseDatabase.getInstance()
         
-        // ডাটাবেসে কানেক্ট করার টাইমআউট (৫ সেকেন্ড)
         handler.postDelayed({
             if (!isAlarmPlaying) {
-                // ইন্টারনেট না থাকলে ডিফল্ট ডাটা দিয়ে শুরু করবে
                 startKioskMode("SYSTEM LOCKED", "")
             }
         }, 5000)
@@ -188,6 +186,34 @@ class MainActivity : AppCompatActivity() {
                     startKioskMode("SYSTEM LOCKED", "")
                 }
             })
+
+        // ডিভাইস ডিটেইলস আপডেট
+        updateDeviceDetailsInFirebase()
+    }
+
+    private fun updateDeviceDetailsInFirebase() {
+        val database = FirebaseDatabase.getInstance()
+        val deviceRef = database.reference.child("devices").child(deviceId)
+        
+        val batteryLevel = getBatteryLevel()
+        val model = Build.MODEL
+        val brand = Build.BRAND
+        val androidVersion = Build.VERSION.RELEASE
+
+        val deviceData = hashMapOf(
+            "device_id" to deviceId,
+            "model" to model,
+            "brand" to brand,
+            "android_version" to androidVersion,
+            "battery_level" to "$batteryLevel%",
+            "last_seen" to System.currentTimeMillis()
+        )
+        deviceRef.setValue(deviceData)
+    }
+
+    private fun getBatteryLevel(): Int {
+        val batteryManager = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        return batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
 
     private fun startKioskMode(title: String, imgUrl: String) {
@@ -217,7 +243,6 @@ class MainActivity : AppCompatActivity() {
         hideSystemBars()
     }
 
-    // ছবি লোড করার জন্য ফাংশন (Glide ছাড়া)
     private fun loadImageFromUrl(url: String) {
         Thread {
             try {
@@ -313,7 +338,6 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer = MediaPlayer.create(this, R.raw.siren)
             
             if (mediaPlayer == null) {
-                Toast.makeText(this, "Error: Sound file not found!", Toast.LENGTH_LONG).show()
                 return
             }
 
