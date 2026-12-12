@@ -12,10 +12,6 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == "android.intent.action.QUICKBOOT_POWERON" ||
             intent.action == "com.htc.intent.action.QUICKBOOT_POWERON") {
 
-            // সার্ভিস চালু
-            context.startService(Intent(context, KioskOverlayService::class.java))
-            
-            // অ্যাপ ওপেন
             val i = Intent(context, MainActivity::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
