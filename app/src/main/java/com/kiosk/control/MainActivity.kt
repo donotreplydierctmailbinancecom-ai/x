@@ -48,14 +48,12 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.hide(WindowInsetsCompat.Type.systemBars())
-        // BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE বাদ দিয়ে Immersive Sticky ব্যবহার করা হলো
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // পারমিশন চেক
         if (hasAllPermissions()) {
             startKioskMode()
         } else {
@@ -67,7 +65,8 @@ class MainActivity : AppCompatActivity() {
         val overlay = Settings.canDrawOverlays(this)
         val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
         val battery = isIgnoringBatteryOptimizations()
-        return overlay && writeSettings && battery
+        val accessibility = isAccessibilityServiceEnabled()
+        return overlay && writeSettings && battery && accessibility
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {
@@ -77,6 +76,12 @@ class MainActivity : AppCompatActivity() {
         } else {
             true
         }
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        return enabled?.contains(service) == true
     }
 
     private fun showPermissionScreen() {
@@ -95,13 +100,17 @@ class MainActivity : AppCompatActivity() {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 intent.data = Uri.parse("package:$packageName")
                 startActivityForResult(intent, 103)
+            } else if (!isAccessibilityServiceEnabled()) {
+                Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                startActivityForResult(intent, 104)
             }
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 101 || requestCode == 102 || requestCode == 103) {
+        if (requestCode in 101..104) {
             if (hasAllPermissions()) {
                 startKioskMode()
             } else {
@@ -125,7 +134,6 @@ class MainActivity : AppCompatActivity() {
         startVibration()
         playUserAudio()
         
-        // স্ক্রিন স্ট্যাটাস বার হাইড রাখতে বারবার কল করা
         hideSystemBars()
     }
     
@@ -136,7 +144,6 @@ class MainActivity : AppCompatActivity() {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
-    // ব্যাকগ্রাউন্ড থেকে ফিরে আসলে আবার হাইড করবে
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
@@ -234,7 +241,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startScreenBlink() {
-        // সাদা থেকে হালকা লাল ব্লিংক
         val colorAnimator = ValueAnimator.ofArgb(0xFFFFFFFF.toInt(), 0xFFFFCCCC.toInt())
         colorAnimator.duration = 800
         colorAnimator.repeatCount = ValueAnimator.INFINITE
