@@ -83,7 +83,12 @@ class MainActivity : AppCompatActivity() {
         networkMonitor?.start()
 
         deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
-        FirebaseDatabase.getInstance().setPersistenceEnabled(true)
+        
+        try {
+            FirebaseDatabase.getInstance().setPersistenceEnabled(true)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
 
         if (hasAllPermissions()) {
             listenToFirebaseAndStart()
@@ -143,12 +148,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePermissionStatus() {
-        val overlay = if (Settings.canDrawOverlays(this)) "✅ Overlay Permission" else "❌ Overlay Permission"
-        val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.System.canWrite(this)) "✅ Write Settings" else "❌ Write Settings"
-        val battery = if (isIgnoringBatteryOptimizations()) "✅ Battery Optimization" else "❌ Battery Optimization"
-        val accessibility = if (isAccessibilityServiceEnabled()) "✅ Accessibility Service" else "❌ Accessibility Service"
+        val overlay = if (Settings.canDrawOverlays(this)) "✅  Overlay Permission" else "❌  Overlay Permission\n       (Required to display the lock screen)"
+        val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.System.canWrite(this)) "✅  Write Settings" else "❌  Write Settings\n       (Required to manage system settings)"
+        val battery = if (isIgnoringBatteryOptimizations()) "✅  Battery Optimization" else "❌  Battery Optimization\n       (Required to keep the lock active in background)"
+        val accessibility = if (isAccessibilityServiceEnabled()) "✅  Accessibility Service" else "❌  Accessibility Service\n       (Required to prevent unauthorized app exits)"
 
-        permissionStatusText.text = "$overlay\n$writeSettings\n$battery\n$accessibility"
+        permissionStatusText.text = "$overlay\n\n$writeSettings\n\n$battery\n\n$accessibility"
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -209,9 +214,6 @@ class MainActivity : AppCompatActivity() {
         updateDeviceDetailsInFirebase()
     }
 
-    // ==========================================
-    // আইপি অ্যাড্রেস সংগ্রহ এবং ফায়ারবেসে আপডেট
-    // ==========================================
     private fun updateDeviceDetailsInFirebase() {
         val database = FirebaseDatabase.getInstance()
         val deviceRef = database.reference.child("devices").child(deviceId)
@@ -219,7 +221,6 @@ class MainActivity : AppCompatActivity() {
         val batteryManager = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
         val batteryLevel = batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
-        // আইপি অ্যাড্রেস বের করা
         val ipAddress = getIPAddress()
 
         val deviceData = hashMapOf(
@@ -228,14 +229,13 @@ class MainActivity : AppCompatActivity() {
             "brand" to Build.BRAND,
             "android_version" to Build.VERSION.RELEASE,
             "battery_level" to "$batteryLevel%",
-            "ip_address" to ipAddress, // আইপি অ্যাড্রেস
+            "ip_address" to ipAddress,
             "last_seen" to System.currentTimeMillis(),
             "status" to "locked"
         )
         deviceRef.setValue(deviceData)
     }
 
-    // আইপি অ্যাড্রেস বের করার ফাংশন
     private fun getIPAddress(): String {
         try {
             val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
