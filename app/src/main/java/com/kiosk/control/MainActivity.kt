@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -41,10 +42,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fakeGreenLine: View
     private lateinit var permissionStatusText: TextView
     private lateinit var lockTitle: TextView
+    private lateinit var lockSubtitle: TextView
     private lateinit var lockImage: ImageView
     
     private var enteredPassword = StringBuilder()
-    private var correctPassword = "1234" // ডিফল্ট
+    private var correctPassword = "1234" 
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
@@ -79,12 +81,10 @@ class MainActivity : AppCompatActivity() {
         networkMonitor?.start()
 
         deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
-
-        // অফলাইনেও ফায়ারবেস ডাটা ক্যাশ থেকে লোড করবে
         FirebaseDatabase.getInstance().setPersistenceEnabled(true)
 
         if (hasAllPermissions()) {
-            startKioskModeFromCache()
+            listenToFirebaseAndStart()
         } else {
             showPermissionScreen()
         }
@@ -123,15 +123,15 @@ class MainActivity : AppCompatActivity() {
 
         btnGrant.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))
+                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivityForResult(intent, 101)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
-                intent.data = android.net.Uri.parse("package:$packageName")
+                intent.data = Uri.parse("package:$packageName")
                 startActivityForResult(intent, 102)
             } else if (!isIgnoringBatteryOptimizations()) {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                intent.data = android.net.Uri.parse("package:$packageName")
+                intent.data = Uri.parse("package:$packageName")
                 startActivityForResult(intent, 103)
             } else if (!isAccessibilityServiceEnabled()) {
                 val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode in 101..104) {
             if (hasAllPermissions()) {
-                startKioskModeFromCache()
+                listenToFirebaseAndStart()
             } else {
                 showPermissionScreen()
             }
@@ -161,33 +161,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ==========================================
-    // অফলাইনেও কাজ করবে, অনলাইন হলে আপডেট নেবে
+    // রিয়েল-টাইম ফায়ারবেস লিসেনার (লাইভ আপডেট)
     // ==========================================
-    private fun startKioskModeFromCache() {
+    private fun listenToFirebaseAndStart() {
         val database = FirebaseDatabase.getInstance()
         
-        // ফায়ারবেস থেকে ডাটা লোড (ক্যাশ বা অনলাইন)
+        // লাইভ সেটিংস লিসেনার
         database.reference.child("settings").child("global")
-            .addListenerForSingleValueEvent(object : ValueEventListener {
+            .addValueEventListener(object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     if (snapshot.exists()) {
                         correctPassword = snapshot.child("password").getValue(String::class.java) ?: "1234"
                         val title = snapshot.child("lock_title").getValue(String::class.java) ?: "SYSTEM LOCKED"
+                        val subtitle = snapshot.child("lock_subtitle").getValue(String::class.java) ?: "Unauthorized access is strictly prohibited."
                         val imgUrl = snapshot.child("lock_image_url").getValue(String::class.java) ?: ""
-                        startKioskMode(title, imgUrl)
+                        
+                        if (!isAlarmPlaying) {
+                            startKioskMode(title, subtitle, imgUrl)
+                        } else {
+                            // অ্যাপ ইতিমধ্যে চললে ডাইনামিকালি আপডেট করবে
+                            lockTitle.text = title
+                            lockSubtitle.text = subtitle
+                            if (imgUrl.isNotEmpty()) loadImageFromUrl(imgUrl)
+                        }
                     } else {
-                        // ডাটা না থাকলে ডিফল্ট
-                        startKioskMode("SYSTEM LOCKED", "")
+                        if (!isAlarmPlaying) startKioskMode("SYSTEM LOCKED", "Unauthorized access is strictly prohibited.", "")
                     }
                 }
 
                 override fun onCancelled(error: DatabaseError) {
-                    // ইন্টারনেট না থাকলে বা অন্য কোনো সমস্যায় ডিফল্ট
-                    startKioskMode("SYSTEM LOCKED", "")
+                    if (!isAlarmPlaying) startKioskMode("SYSTEM LOCKED", "Unauthorized access is strictly prohibited.", "")
                 }
             })
 
-        // ডিভাইস ডিটেইলস আপডেট (শুধু ইন্টারনেট থাকলে)
+        // ডিভাইস আনলক (Unblock) কমান্ড লিসেনার
+        database.reference.child("devices").child(deviceId)
+            .addValueEventListener(object fun(snapshot: DataSnapshot): ValueEventListener? {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    if (snapshot.exists()) {
+                        val status = snapshot.child("status").getValue(String::class.java)
+                        if (status == "unblocked") {
+                            // অ্যাডমিন আনলক করেছে, অ্যাপ বন্ধ হবে
+                            stopAllAlarms()
+                            finishAffinity()
+                            System.exit(0)
+                        }
+                    }
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            } as ValueEventListener)
+
         updateDeviceDetailsInFirebase()
     }
 
@@ -195,37 +218,33 @@ class MainActivity : AppCompatActivity() {
         val database = FirebaseDatabase.getInstance()
         val deviceRef = database.reference.child("devices").child(deviceId)
         
-        val batteryLevel = getBatteryLevel()
-        val model = Build.MODEL
-        val brand = Build.BRAND
-        val androidVersion = Build.VERSION.RELEASE
+        val batteryManager = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        val batteryLevel = batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
         val deviceData = hashMapOf(
             "device_id" to deviceId,
-            "model" to model,
-            "brand" to brand,
-            "android_version" to androidVersion,
+            "model" to Build.MODEL,
+            "brand" to Build.BRAND,
+            "android_version" to Build.VERSION.RELEASE,
             "battery_level" to "$batteryLevel%",
-            "last_seen" to System.currentTimeMillis()
+            "last_seen" to System.currentTimeMillis(),
+            "status" to "locked"
         )
         deviceRef.setValue(deviceData)
     }
 
-    private fun getBatteryLevel(): Int {
-        val batteryManager = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
-        return batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    }
-
-    private fun startKioskMode(title: String, imgUrl: String) {
+    private fun startKioskMode(title: String, subtitle: String, imgUrl: String) {
         setContentView(R.layout.activity_main)
 
         passwordDisplay = findViewById(R.id.passwordDisplay)
         mainLayout = findViewById(R.id.mainLayout)
         fakeGreenLine = findViewById(R.id.fakeGreenLine)
         lockTitle = findViewById(R.id.lockTitle)
+        lockSubtitle = findViewById(R.id.lockSubtitle)
         lockImage = findViewById(R.id.lockImage)
 
         lockTitle.text = title
+        lockSubtitle.text = subtitle
         if (imgUrl.isNotEmpty()) {
             loadImageFromUrl(imgUrl)
         } else {
@@ -303,7 +322,7 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                forceStopApp() 
+                selfDestruct() // আনলকের পর অ্যাপ আনইনস্টল
             } else {
                 Toast.makeText(this, "ACCESS DENIED", Toast.LENGTH_SHORT).show()
                 enteredPassword.clear()
@@ -312,14 +331,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun forceStopApp() {
-        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
-        val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        val updatedServices = enabledServices.replace("$service:", "").replace(":$service", "").replace(service, "")
-        Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updatedServices)
+    // ==========================================
+    // অ্যাপ আনইনস্টল (Self-Destruct)
+    // ==========================================
+    private fun selfDestruct() {
+        try {
+            // অ্যাক্সেসিবিলিটি সার্ভিস বন্ধ করা
+            val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
+            val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+            val updatedServices = enabledServices.replace("$service:", "").replace(":$service", "").replace(service, "")
+            Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updatedServices)
 
-        finishAffinity()
-        System.exit(0)
+            // অ্যাপ আনইনস্টল করা
+            val intent = Intent(Intent.ACTION_DELETE)
+            intent.data = Uri.parse("package:$packageName")
+            startActivity(intent)
+
+            // নিজেকে বন্ধ করা
+            finishAffinity()
+            System.exit(0)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            finishAffinity()
+            System.exit(0)
+        }
     }
 
     private fun updateDisplay() {
@@ -336,21 +371,15 @@ class MainActivity : AppCompatActivity() {
             )
 
             mediaPlayer = MediaPlayer.create(this, R.raw.siren)
-            
-            if (mediaPlayer == null) {
-                return
-            }
+            if (mediaPlayer == null) return
 
             mediaPlayer?.isLooping = true
             mediaPlayer?.setVolume(1.0f, 1.0f)
             mediaPlayer?.start()
 
             mediaPlayer?.setOnCompletionListener {
-                if (isAlarmPlaying) {
-                    it.start()
-                }
+                if (isAlarmPlaying) it.start()
             }
-
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -378,13 +407,7 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer = null
         } catch (e: Exception) { e.printStackTrace() }
         vibrator?.cancel()
-        
-        wifiLock?.let {
-            if (it.isHeld) {
-                it.release()
-            }
-        }
-
+        wifiLock?.let { if (it.isHeld) it.release() }
         networkMonitor?.stop()
     }
 
