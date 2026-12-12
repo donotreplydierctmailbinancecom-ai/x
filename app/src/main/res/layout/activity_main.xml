@@ -22,7 +22,6 @@
         android:gravity="center"
         android:padding="32dp">
 
-        <!-- ছবির জন্য ImageView -->
         <ImageView
             android:id="@+id/lockImage"
             android:layout_width="150dp"
@@ -31,7 +30,6 @@
             android:layout_marginBottom="24dp"
             android:visibility="gone"/>
 
-        <!-- টাইটেলের জন্য TextView -->
         <TextView
             android:id="@+id/lockTitle"
             android:layout_width="wrap_content"
