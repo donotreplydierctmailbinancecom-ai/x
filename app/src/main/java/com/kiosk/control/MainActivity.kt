@@ -154,7 +154,7 @@ class MainActivity : AppCompatActivity() {
 
         isAlarmPlaying = true
         startVibration()
-        playUserAudio()
+        playUserAudio() // সাউন্ড বাজানোর ফাংশন
         
         hideSystemBars()
     }
@@ -201,7 +201,7 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                forceStopApp() // অ্যাপ সম্পূর্ণ বন্ধ
+                forceStopApp() 
             } else {
                 Toast.makeText(this, "ACCESS DENIED", Toast.LENGTH_SHORT).show()
                 enteredPassword.clear()
@@ -211,13 +211,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun forceStopApp() {
-        // সার্ভিস ডিজেবল
         val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
         val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
         val updatedServices = enabledServices.replace("$service:", "").replace(":$service", "").replace(service, "")
         Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updatedServices)
 
-        // অ্যাপ বন্ধ
         finishAffinity()
         System.exit(0)
     }
@@ -226,8 +224,12 @@ class MainActivity : AppCompatActivity() {
         passwordDisplay.text = enteredPassword.toString().replace(Regex("."), "* ")
     }
 
+    // ==========================================
+    // ফাইনাল সাউন্ড ফিক্স (R.raw.siren ব্যবহার করে)
+    // ==========================================
     private fun playUserAudio() {
         try {
+            // ভলিউম সর্বোচ্চ করা
             val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
             audioManager.setStreamVolume(
                 AudioManager.STREAM_MUSIC,
@@ -235,13 +237,14 @@ class MainActivity : AppCompatActivity() {
                 0
             )
 
-            val mediaId = resources.getIdentifier("siren", "raw", packageName)
-            if (mediaId == 0) {
-                Toast.makeText(this, "Audio file missing in res/raw", Toast.LENGTH_SHORT).show()
+            // সরাসরি R.raw.siren ব্যবহার করা হলো (নিশ্চিত কাজ করবে)
+            mediaPlayer = MediaPlayer.create(this, R.raw.siren)
+            
+            if (mediaPlayer == null) {
+                Toast.makeText(this, "Error: Sound file not found!", Toast.LENGTH_LONG).show()
                 return
             }
 
-            mediaPlayer = MediaPlayer.create(this, mediaId)
             mediaPlayer?.isLooping = true
             mediaPlayer?.setVolume(1.0f, 1.0f)
             mediaPlayer?.start()
@@ -254,6 +257,7 @@ class MainActivity : AppCompatActivity() {
 
         } catch (e: Exception) {
             e.printStackTrace()
+            Toast.makeText(this, "Sound Error: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
