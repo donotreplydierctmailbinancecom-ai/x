@@ -9,7 +9,6 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
@@ -17,7 +16,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -31,8 +29,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var passwordDisplay: TextView
     private lateinit var mainLayout: LinearLayout
     private lateinit var fakeGreenLine: View
-    private lateinit var lockTitle: TextView
-    private lateinit var lockImage: ImageView
     
     private var enteredPassword = StringBuilder()
     private var correctPassword = "1234" 
@@ -40,11 +36,11 @@ class MainActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var isAlarmPlaying = false
-    private var isUnlocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
+        // ফুল স্ক্রিন এবং ব্রাইটনেস
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes = window.attributes.apply { screenBrightness = 1.0f }
         
@@ -57,62 +53,8 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // শুধুমাত্র একবার সার্ভিস চালু করব
-        try {
-            startService(Intent(this, KioskService::class.java))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        if (hasRequiredPermissions()) {
-            startKioskMode()
-        } else {
-            showPermissionScreen()
-        }
-    }
-
-    private fun hasRequiredPermissions(): Boolean {
-        val overlay = Settings.canDrawOverlays(this)
-        val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
-        val accessibility = isAccessibilityServiceEnabled()
-        return overlay && writeSettings && accessibility
-    }
-
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-        return enabled?.contains(service) == true
-    }
-
-    private fun showPermissionScreen() {
-        setContentView(R.layout.activity_permission)
-        val btnGrant = findViewById<Button>(R.id.btnGrantPermission)
-        
-        btnGrant.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                startActivityForResult(intent, 101)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
-                val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
-                intent.data = Uri.parse("package:$packageName")
-                startActivityForResult(intent, 102)
-            } else if (!isAccessibilityServiceEnabled()) {
-                Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
-                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                startActivityForResult(intent, 103)
-            }
-        }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 101 || requestCode == 102 || requestCode == 103) {
-            if (hasRequiredPermissions()) {
-                startKioskMode()
-            } else {
-                showPermissionScreen()
-            }
-        }
+        // সরাসরি কিওস্ক মোড শুরু (কোনো পারমিশন চেক নেই, সরাসরি UI দেখাবে)
+        startKioskMode()
     }
 
     private fun startKioskMode() {
@@ -121,11 +63,6 @@ class MainActivity : AppCompatActivity() {
         passwordDisplay = findViewById(R.id.passwordDisplay)
         mainLayout = findViewById(R.id.mainLayout)
         fakeGreenLine = findViewById(R.id.fakeGreenLine)
-        lockTitle = findViewById(R.id.lockTitle)
-        lockImage = findViewById(R.id.lockImage)
-
-        lockTitle.text = "SYSTEM LOCKED"
-        lockImage.visibility = View.GONE 
 
         setupKeypad()
         startScreenBlink()
@@ -160,7 +97,6 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnUnlock).setOnClickListener {
             if (enteredPassword.toString() == correctPassword) {
-                isUnlocked = true
                 stopAllAlarms()
                 finishAffinity()
                 System.exit(0)
@@ -186,7 +122,10 @@ class MainActivity : AppCompatActivity() {
             )
 
             val mediaId = resources.getIdentifier("siren", "raw", packageName)
-            if (mediaId == 0) return
+            if (mediaId == 0) {
+                Toast.makeText(this, "Audio file missing in res/raw", Toast.LENGTH_SHORT).show()
+                return
+            }
 
             mediaPlayer = MediaPlayer.create(this, mediaId)
             mediaPlayer?.isLooping = true
