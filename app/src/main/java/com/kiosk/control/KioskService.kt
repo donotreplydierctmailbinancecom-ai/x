@@ -47,6 +47,6 @@ class KioskService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY
+        return START_STICKY // ফোন স্লিপ বা কিল হলেও আবার চালু হবে
     }
 }
