@@ -53,8 +53,9 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
+        // ওভারলে সার্ভিস চালু
         try {
-            startService(Intent(this, KioskService::class.java))
+            startService(Intent(this, KioskOverlayService::class.java))
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -69,14 +70,7 @@ class MainActivity : AppCompatActivity() {
     private fun hasRequiredPermissions(): Boolean {
         val overlay = Settings.canDrawOverlays(this)
         val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
-        val accessibility = isAccessibilityServiceEnabled()
-        return overlay && writeSettings && accessibility
-    }
-
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-        return enabled?.contains(service) == true
+        return overlay && writeSettings
     }
 
     private fun showPermissionScreen() {
@@ -91,17 +85,13 @@ class MainActivity : AppCompatActivity() {
                 val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
                 intent.data = Uri.parse("package:$packageName")
                 startActivityForResult(intent, 102)
-            } else if (!isAccessibilityServiceEnabled()) {
-                Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
-                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                startActivityForResult(intent, 103)
             }
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 101 || requestCode == 102 || requestCode == 103) {
+        if (requestCode == 101 || requestCode == 102) {
             if (hasRequiredPermissions()) {
                 startKioskMode()
             } else {
@@ -152,6 +142,8 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
+                // সার্ভিস বন্ধ করে অ্যাপ বন্ধ করা হবে
+                stopService(Intent(this, KioskOverlayService::class.java))
                 finishAffinity()
                 System.exit(0)
             } else {
