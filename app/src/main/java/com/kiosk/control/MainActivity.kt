@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -36,7 +35,6 @@ class MainActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var isAlarmPlaying = false
-    private var isUnlocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,51 +51,8 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // ওভারলে সার্ভিস চালু
-        try {
-            startService(Intent(this, KioskOverlayService::class.java))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        if (hasRequiredPermissions()) {
-            startKioskMode()
-        } else {
-            showPermissionScreen()
-        }
-    }
-
-    private fun hasRequiredPermissions(): Boolean {
-        val overlay = Settings.canDrawOverlays(this)
-        val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
-        return overlay && writeSettings
-    }
-
-    private fun showPermissionScreen() {
-        setContentView(R.layout.activity_permission)
-        val btnGrant = findViewById<Button>(R.id.btnGrantPermission)
-        
-        btnGrant.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                startActivityForResult(intent, 101)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
-                val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
-                intent.data = Uri.parse("package:$packageName")
-                startActivityForResult(intent, 102)
-            }
-        }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 101 || requestCode == 102) {
-            if (hasRequiredPermissions()) {
-                startKioskMode()
-            } else {
-                showPermissionScreen()
-            }
-        }
+        // সরাসরি কিওস্ক মোড শুরু
+        startKioskMode()
     }
 
     private fun startKioskMode() {
@@ -140,10 +95,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnUnlock).setOnClickListener {
             if (enteredPassword.toString() == correctPassword) {
-                isUnlocked = true
                 stopAllAlarms()
-                // সার্ভিস বন্ধ করে অ্যাপ বন্ধ করা হবে
-                stopService(Intent(this, KioskOverlayService::class.java))
                 finishAffinity()
                 System.exit(0)
             } else {
