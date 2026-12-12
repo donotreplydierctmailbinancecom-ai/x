@@ -30,7 +30,6 @@
             </intent-filter>
         </activity>
 
-        <!-- অ্যাক্সেসিবিলিটি সার্ভিস -->
         <service
             android:name="com.kiosk.control.MyAccessibilityService"
             android:exported="true"
@@ -43,14 +42,12 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- ফোরগ্রাউন্ড সার্ভিস (ফোন স্লিপ হলেও সচল রাখবে) -->
         <service
             android:name="com.kiosk.control.KioskService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
-        <!-- বুট রিসিভার (রিস্টার্ট হলে অ্যাপ ও সার্ভিস চালু করবে) -->
         <receiver
             android:name="com.kiosk.control.BootReceiver"
             android:enabled="true"
