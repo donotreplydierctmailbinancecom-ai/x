@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var permissionStatusText: TextView
     
     private var enteredPassword = StringBuilder()
-    private var correctPassword = "1234" 
+    private var correctPassword = "0928" 
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
