@@ -6,10 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -34,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var isAlarmPlaying = false
+    private var isUnlocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +54,58 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        startKioskMode()
+        if (hasAllPermissions()) {
+            startKioskMode()
+        } else {
+            showPermissionScreen()
+        }
+    }
+
+    private fun hasAllPermissions(): Boolean {
+        val overlay = Settings.canDrawOverlays(this)
+        val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
+        val battery = isIgnoringBatteryOptimizations()
+        return overlay && writeSettings && battery
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            powerManager.isIgnoringBatteryOptimizations(packageName)
+        } else {
+            true
+        }
+    }
+
+    private fun showPermissionScreen() {
+        setContentView(R.layout.activity_permission)
+        val btnGrant = findViewById<Button>(R.id.btnGrantPermission)
+        
+        btnGrant.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                startActivityForResult(intent, 101)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
+                val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
+                intent.data = Uri.parse("package:$packageName")
+                startActivityForResult(intent, 102)
+            } else if (!isIgnoringBatteryOptimizations()) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                intent.data = Uri.parse("package:$packageName")
+                startActivityForResult(intent, 103)
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode in 101..103) {
+            if (hasAllPermissions()) {
+                startKioskMode()
+            } else {
+                showPermissionScreen()
+            }
+        }
     }
 
     private fun startKioskMode() {
@@ -109,6 +164,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnUnlock).setOnClickListener {
             if (enteredPassword.toString() == correctPassword) {
+                isUnlocked = true
                 stopAllAlarms()
                 finishAffinity()
                 System.exit(0)
