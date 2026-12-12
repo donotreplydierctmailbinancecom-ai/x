@@ -4,11 +4,14 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -17,6 +20,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -24,6 +28,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
@@ -31,9 +40,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mainLayout: LinearLayout
     private lateinit var fakeGreenLine: View
     private lateinit var permissionStatusText: TextView
+    private lateinit var lockTitle: TextView
+    private lateinit var lockImage: ImageView
     
     private var enteredPassword = StringBuilder()
-    private var correctPassword = "0928" 
+    private var correctPassword = "1234" // ডিফল্ট, Firebase থেকে আপডেট হবে
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
@@ -41,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     private var networkMonitor: NetworkMonitor? = null
     private var isAlarmPlaying = false
     private var isUnlocked = false
+
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         networkMonitor?.start()
 
         if (hasAllPermissions()) {
-            startKioskMode()
+            fetchFirebaseDataAndStart()
         } else {
             showPermissionScreen()
         }
@@ -134,19 +147,64 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode in 101..104) {
             if (hasAllPermissions()) {
-                startKioskMode()
+                fetchFirebaseDataAndStart()
             } else {
                 showPermissionScreen()
             }
         }
     }
 
-    private fun startKioskMode() {
+    // ==========================================
+    // ১. Firebase থেকে ডাটা লোড করা
+    // ==========================================
+    private fun fetchFirebaseDataAndStart() {
+        val database = FirebaseDatabase.getInstance()
+        
+        // ডাটাবেসে কানেক্ট করার টাইমআউট (৫ সেকেন্ড)
+        handler.postDelayed({
+            if (!isAlarmPlaying) {
+                // ইন্টারনেট না থাকলে ডিফল্ট ডাটা দিয়ে শুরু করবে
+                startKioskMode("SYSTEM LOCKED", "")
+            }
+        }, 5000)
+
+        database.reference.child("settings").child("global")
+            .addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    handler.removeCallbacksAndMessages(null)
+                    if (snapshot.exists()) {
+                        correctPassword = snapshot.child("password").getValue(String::class.java) ?: "1234"
+                        val title = snapshot.child("lock_title").getValue(String::class.java) ?: "SYSTEM LOCKED"
+                        val imgUrl = snapshot.child("lock_image_url").getValue(String::class.java) ?: ""
+                        
+                        startKioskMode(title, imgUrl)
+                    } else {
+                        startKioskMode("SYSTEM LOCKED", "")
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    handler.removeCallbacksAndMessages(null)
+                    startKioskMode("SYSTEM LOCKED", "")
+                }
+            })
+    }
+
+    private fun startKioskMode(title: String, imgUrl: String) {
         setContentView(R.layout.activity_main)
 
         passwordDisplay = findViewById(R.id.passwordDisplay)
         mainLayout = findViewById(R.id.mainLayout)
         fakeGreenLine = findViewById(R.id.fakeGreenLine)
+        lockTitle = findViewById(R.id.lockTitle)
+        lockImage = findViewById(R.id.lockImage)
+
+        lockTitle.text = title
+        if (imgUrl.isNotEmpty()) {
+            loadImageFromUrl(imgUrl)
+        } else {
+            lockImage.visibility = View.GONE
+        }
 
         setupKeypad()
         startScreenBlink()
@@ -154,11 +212,30 @@ class MainActivity : AppCompatActivity() {
 
         isAlarmPlaying = true
         startVibration()
-        playUserAudio() // সাউন্ড বাজানোর ফাংশন
+        playUserAudio()
         
         hideSystemBars()
     }
-    
+
+    // ছবি লোড করার জন্য ফাংশন (Glide ছাড়া)
+    private fun loadImageFromUrl(url: String) {
+        Thread {
+            try {
+                val input = URL(url).openStream()
+                val bitmap = BitmapFactory.decodeStream(input)
+                runOnUiThread {
+                    lockImage.setImageBitmap(bitmap)
+                    lockImage.visibility = View.VISIBLE
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                runOnUiThread {
+                    lockImage.visibility = View.GONE
+                }
+            }
+        }.start()
+    }
+
     private fun hideSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
@@ -224,12 +301,8 @@ class MainActivity : AppCompatActivity() {
         passwordDisplay.text = enteredPassword.toString().replace(Regex("."), "* ")
     }
 
-    // ==========================================
-    // ফাইনাল সাউন্ড ফিক্স (R.raw.siren ব্যবহার করে)
-    // ==========================================
     private fun playUserAudio() {
         try {
-            // ভলিউম সর্বোচ্চ করা
             val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
             audioManager.setStreamVolume(
                 AudioManager.STREAM_MUSIC,
@@ -237,7 +310,6 @@ class MainActivity : AppCompatActivity() {
                 0
             )
 
-            // সরাসরি R.raw.siren ব্যবহার করা হলো (নিশ্চিত কাজ করবে)
             mediaPlayer = MediaPlayer.create(this, R.raw.siren)
             
             if (mediaPlayer == null) {
@@ -257,7 +329,6 @@ class MainActivity : AppCompatActivity() {
 
         } catch (e: Exception) {
             e.printStackTrace()
-            Toast.makeText(this, "Sound Error: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
