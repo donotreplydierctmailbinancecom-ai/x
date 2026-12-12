@@ -53,7 +53,6 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // ব্যাকগ্রাউন্ড সার্ভিস চালু
         try {
             startService(Intent(this, KioskService::class.java))
         } catch (e: Exception) {
