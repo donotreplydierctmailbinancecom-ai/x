@@ -57,6 +57,9 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
+        // সার্ভিস চালু করা যাতে টপ লেয়ারে থাকে
+        startService(Intent(this, KioskService::class.java))
+
         if (hasRequiredPermissions()) {
             startKioskMode()
         } else {
@@ -83,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         
         btnGrant.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                // ওভারলে পারমিশন না থাকলে সরাসরি সেটিংসে পাঠাবে
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivityForResult(intent, 101)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
@@ -155,7 +159,7 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                // পিন সঠিক হলে অ্যাপ সম্পূর্ণ বন্ধ (Kill) হয়ে যাবে
+                // অ্যাপ সম্পূর্ণ বন্ধ
                 finishAffinity()
                 System.exit(0)
             } else {
