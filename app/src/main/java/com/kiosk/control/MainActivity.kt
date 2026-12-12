@@ -54,6 +54,13 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
+        // ফোরগ্রাউন্ড সার্ভিস চালু
+        try {
+            startForegroundService(Intent(this, KioskService::class.java))
+        } catch (e: Exception) {
+            startService(Intent(this, KioskService::class.java))
+        }
+
         if (hasAllPermissions()) {
             startKioskMode()
         } else {
