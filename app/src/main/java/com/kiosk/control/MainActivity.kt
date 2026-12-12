@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var networkMonitor: NetworkMonitor? = null
     private var isAlarmPlaying = false
     private var isUnlocked = false
 
@@ -55,10 +56,14 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // ওয়াইফাই লক (ওয়াইফাই সবসময় চালু রাখার জন্য)
+        // ওয়াইফাই লক
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KioskWifiLock")
         wifiLock?.acquire()
+
+        // নেটওয়ার্ক মনিটর চালু
+        networkMonitor = NetworkMonitor(this)
+        networkMonitor?.start()
 
         if (hasAllPermissions()) {
             startKioskMode()
@@ -195,13 +200,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun disableAccessibilityAndClose() {
-        // অ্যাক্সেসিবিলিটি সার্ভিস বন্ধ করা
         val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
         val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
         val updatedServices = enabledServices.replace("$service:", "").replace(":$service", "").replace(service, "")
         Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updatedServices)
 
-        // অ্যাপ সম্পূর্ণ বন্ধ করা
         finishAffinity()
         System.exit(0)
     }
@@ -230,7 +233,6 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer?.setVolume(1.0f, 1.0f)
             mediaPlayer?.start()
 
-            // সাউন্ড মাঝে মাঝে বন্ধ হয়ে গেলে আবার চালু করার জন্য
             mediaPlayer?.setOnCompletionListener {
                 if (isAlarmPlaying) {
                     it.start()
@@ -265,12 +267,13 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { e.printStackTrace() }
         vibrator?.cancel()
         
-        // ওয়াইফাই লক ছেড়ে দেওয়া
         wifiLock?.let {
             if (it.isHeld) {
                 it.release()
             }
         }
+
+        networkMonitor?.stop()
     }
 
     private fun startScreenBlink() {
