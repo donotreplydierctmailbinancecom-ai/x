@@ -17,20 +17,25 @@ class MyAccessibilityService : AccessibilityService() {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val packageName = event.packageName?.toString() ?: return
 
-            // যদি ইউজার আমাদের অ্যাপে থাকে, তবে কিছু করবে না
-            if (packageName == this.packageName) {
-                isAppOpen = true
-                return
-            }
-
-            // যদি অন্য কোনো অ্যাপে যায় (হোম বা রিসেন্ট), তবে ১ সেকেন্ড পর অ্যাপ ফিরিয়ে আনবে
-            if (!isAppOpen && packageName != "com.android.systemui" && !packageName.contains("settings")) {
+            // যদি ইউজার সেটিংস বা প্যাকেজ ইনস্টলারে যায় (আনইনস্টল করতে চায়)
+            if (packageName.contains("settings") || packageName.contains("packageinstaller")) {
+                // সাথে সাথে অ্যাপ ফিরিয়ে আনবে
                 handler.removeCallbacksAndMessages(null)
                 handler.postDelayed({
                     val intent = Intent(this, MainActivity::class.java)
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     startActivity(intent)
-                }, 1000) // ১ সেকেন্ড delay
+                }, 500) // ০.৫ সেকেন্ডের মধ্যে ফিরিয়ে আনবে
+            }
+            
+            // যদি ইউজার হোম বা রিসেন্টে যায়
+            if (!isAppOpen && !packageName.contains("systemui") && !packageName.contains("launcher")) {
+                handler.removeCallbacksAndMessages(null)
+                handler.postDelayed({
+                    val intent = Intent(this, MainActivity::class.java)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    startActivity(intent)
+                }, 1000)
             }
         }
     }
