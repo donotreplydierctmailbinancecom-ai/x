@@ -27,12 +27,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Overlay Service যা স্ক্রিনের উপরে থাকবে -->
-        <service
-            android:name="com.kiosk.control.KioskOverlayService"
-            android:enabled="true"
-            android:exported="false" />
-
         <receiver
             android:name="com.kiosk.control.BootReceiver"
             android:enabled="true"
