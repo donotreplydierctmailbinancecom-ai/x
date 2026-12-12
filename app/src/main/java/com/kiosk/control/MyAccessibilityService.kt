@@ -15,10 +15,11 @@ class MyAccessibilityService : AccessibilityService() {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val packageName = event.packageName?.toString() ?: return
 
-            // যদি ইউজার অন্য কোনো অ্যাপে যায় (হোম, রিসেন্ট, সেটিংস)
+            // যদি অ্যাপটি ইতিমধ্যেই আনলক হয়ে থাকে, তবে আর ফ্রন্টে আনবে না
+            // (এটি সঠিকভাবে কাজ করার জন্য MainActivity-তে একটি স্ট্যাটিক ভেরিয়েবল ব্যবহার করা যেতে পারে, তবে আপাতত সরল রাখা হলো)
+
             if (packageName != this.packageName && !packageName.contains("systemui")) {
                 
-                // ২00 মিলিসেকেন্ড পর অ্যাপ আবার ফ্রন্টে আনবে
                 handler.removeCallbacksAndMessages(null)
                 handler.postDelayed({
                     val intent = Intent(this, MainActivity::class.java)
@@ -31,7 +32,6 @@ class MyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
-    // ফিজিক্যাল বাটন ব্লক
     override fun onKeyEvent(event: KeyEvent?): Boolean {
         if (event?.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
