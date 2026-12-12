@@ -4,13 +4,13 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:background="#000000"
+    android:background="#FFFFFF"
     android:padding="32dp">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="PERMISSION REQUIRED"
+        android:text="PERMISSIONS REQUIRED"
         android:textColor="#FF0000"
         android:textSize="28sp"
         android:textStyle="bold"
@@ -19,8 +19,8 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="To use this app, you must grant the following permissions. Without them, the app will not run."
-        android:textColor="#FFFFFF"
+        android:text="To run this app securely, you must grant all the permissions below."
+        android:textColor="#000000"
         android:textSize="16sp"
         android:gravity="center"
         android:layout_marginBottom="32dp"/>
@@ -29,7 +29,7 @@
         android:id="@+id/btnGrantPermission"
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:text="GRANT PERMISSIONS"
+        android:text="GRANT ALL PERMISSIONS"
         android:textSize="18sp"
         android:textStyle="bold"
         android:textColor="#FFFFFF"
