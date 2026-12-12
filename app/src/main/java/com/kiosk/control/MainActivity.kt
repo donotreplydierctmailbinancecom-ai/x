@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var isAlarmPlaying = false
     private var isUnlocked = false
 
@@ -53,6 +54,11 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+
+        // ওয়াইফাই লক (ওয়াইফাই সবসময় চালু রাখার জন্য)
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KioskWifiLock")
+        wifiLock?.acquire()
 
         if (hasAllPermissions()) {
             startKioskMode()
@@ -90,15 +96,15 @@ class MainActivity : AppCompatActivity() {
         
         btnGrant.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))
                 startActivityForResult(intent, 101)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
-                intent.data = Uri.parse("package:$packageName")
+                intent.data = android.net.Uri.parse("package:$packageName")
                 startActivityForResult(intent, 102)
             } else if (!isIgnoringBatteryOptimizations()) {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                intent.data = Uri.parse("package:$packageName")
+                intent.data = android.net.Uri.parse("package:$packageName")
                 startActivityForResult(intent, 103)
             } else if (!isAccessibilityServiceEnabled()) {
                 Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
@@ -179,8 +185,7 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                // এখানে Force Stop না করে একটি Welcome স্ক্রিন দেখানো হবে
-                showUnlockedScreen()
+                disableAccessibilityAndClose()
             } else {
                 Toast.makeText(this, "ACCESS DENIED", Toast.LENGTH_SHORT).show()
                 enteredPassword.clear()
@@ -189,26 +194,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showUnlockedScreen() {
-        // আনলক সফল হলে একটি নতুন স্ক্রিন দেখাবে
-        val unlockedView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER
-            setBackgroundColor(0xFF00CC00.toInt()) // সবুজ রঙ
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
-            )
-            
-            val textView = TextView(this@MainActivity).apply {
-                text = "ACCESS GRANTED\n\nWelcome!"
-                textSize = 32f
-                setTextColor(0xFFFFFFFF.toInt())
-                gravity = android.view.Gravity.CENTER
-            }
-            addView(textView)
-        }
-        setContentView(unlockedView)
+    private fun disableAccessibilityAndClose() {
+        // অ্যাক্সেসিবিলিটি সার্ভিস বন্ধ করা
+        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
+        val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        val updatedServices = enabledServices.replace("$service:", "").replace(":$service", "").replace(service, "")
+        Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updatedServices)
+
+        // অ্যাপ সম্পূর্ণ বন্ধ করা
+        finishAffinity()
+        System.exit(0)
     }
 
     private fun updateDisplay() {
@@ -234,6 +229,13 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer?.isLooping = true
             mediaPlayer?.setVolume(1.0f, 1.0f)
             mediaPlayer?.start()
+
+            // সাউন্ড মাঝে মাঝে বন্ধ হয়ে গেলে আবার চালু করার জন্য
+            mediaPlayer?.setOnCompletionListener {
+                if (isAlarmPlaying) {
+                    it.start()
+                }
+            }
 
         } catch (e: Exception) {
             e.printStackTrace()
@@ -262,6 +264,13 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer = null
         } catch (e: Exception) { e.printStackTrace() }
         vibrator?.cancel()
+        
+        // ওয়াইফাই লক ছেড়ে দেওয়া
+        wifiLock?.let {
+            if (it.isHeld) {
+                it.release()
+            }
+        }
     }
 
     private fun startScreenBlink() {
