@@ -28,7 +28,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Accessibility Service যোগ করা হলো -->
         <service
             android:name="com.kiosk.control.MyAccessibilityService"
             android:exported="true"
