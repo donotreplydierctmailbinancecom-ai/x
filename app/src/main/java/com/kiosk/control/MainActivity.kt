@@ -25,12 +25,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.bumptech.glide.Glide
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
-import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : AppCompatActivity() {
 
@@ -41,14 +35,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lockImage: ImageView
     
     private var enteredPassword = StringBuilder()
-    private var correctPassword = "1234"
+    private var correctPassword = "1234" 
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var isAlarmPlaying = false
     private var isUnlocked = false
-
-    private lateinit var database: FirebaseDatabase
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,12 +56,9 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        database = FirebaseDatabase.getInstance()
-
-        startService(Intent(this, KioskService::class.java))
 
         if (hasRequiredPermissions()) {
-            fetchRemoteSettingsAndStart()
+            startKioskMode()
         } else {
             showPermissionScreen()
         }
@@ -101,49 +90,14 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 101 || requestCode == 102) {
             if (hasRequiredPermissions()) {
-                fetchRemoteSettingsAndStart()
+                startKioskMode()
             } else {
                 showPermissionScreen()
             }
         }
     }
 
-    private fun fetchRemoteSettingsAndStart() {
-        val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
-        
-        database.reference.child("settings").child("global")
-            .addListenerForSingleValueEvent(object : ValueEventListener {
-                override fun onDataChange(snapshot: DataSnapshot) {
-                    if (snapshot.exists()) {
-                        correctPassword = snapshot.child("password").getValue(String::class.java) ?: "1234"
-                        val title = snapshot.child("lock_title").getValue(String::class.java) ?: "SYSTEM LOCKED"
-                        val imgUrl = snapshot.child("lock_image_url").getValue(String::class.java) ?: ""
-                        startKioskMode(title, imgUrl)
-                    } else {
-                        startKioskMode("SYSTEM LOCKED", "")
-                    }
-                }
-
-                override fun onCancelled(error: DatabaseError) {
-                    startKioskMode("SYSTEM LOCKED", "")
-                }
-            })
-
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            if (task.isSuccessful) {
-                val token = task.result
-                val deviceData = hashMapOf(
-                    "fcm_token" to token,
-                    "last_seen" to System.currentTimeMillis(),
-                    "model" to Build.MODEL,
-                    "status" to "online"
-                )
-                database.reference.child("devices").child(deviceId).setValue(deviceData)
-            }
-        }
-    }
-
-    private fun startKioskMode(title: String, imgUrl: String) {
+    private fun startKioskMode() {
         setContentView(R.layout.activity_main)
 
         passwordDisplay = findViewById(R.id.passwordDisplay)
@@ -152,14 +106,9 @@ class MainActivity : AppCompatActivity() {
         lockTitle = findViewById(R.id.lockTitle)
         lockImage = findViewById(R.id.lockImage)
 
-        lockTitle.text = title
-
-        if (imgUrl.isNotEmpty()) {
-            Glide.with(this).load(imgUrl).into(lockImage)
-            lockImage.visibility = View.VISIBLE
-        } else {
-            lockImage.visibility = View.GONE
-        }
+        // আপাতত হার্ডকোড করা টাইটেল
+        lockTitle.text = "SYSTEM LOCKED"
+        lockImage.visibility = View.GONE 
 
         setupKeypad()
         startScreenBlink()
@@ -219,7 +168,10 @@ class MainActivity : AppCompatActivity() {
             )
 
             val mediaId = resources.getIdentifier("siren", "raw", packageName)
-            if (mediaId == 0) return
+            if (mediaId == 0) {
+                Toast.makeText(this, "Audio file missing in res/raw", Toast.LENGTH_SHORT).show()
+                return
+            }
 
             mediaPlayer = MediaPlayer.create(this, mediaId)
             mediaPlayer?.isLooping = true
