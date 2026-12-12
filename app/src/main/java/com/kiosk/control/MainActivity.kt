@@ -183,7 +183,6 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                // সার্ভিস বন্ধ করে দিলে আর অ্যাপ নিজে থেকে ওপেন হবে না
                 stopService(Intent(this, KioskService::class.java))
                 finishAffinity()
                 System.exit(0)
