@@ -67,7 +67,14 @@ class MainActivity : AppCompatActivity() {
     private fun hasRequiredPermissions(): Boolean {
         val overlay = Settings.canDrawOverlays(this)
         val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(this) else true
-        return overlay && writeSettings
+        val accessibility = isAccessibilityServiceEnabled()
+        return overlay && writeSettings && accessibility
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        return enabled?.contains(service) == true
     }
 
     private fun showPermissionScreen() {
@@ -82,13 +89,17 @@ class MainActivity : AppCompatActivity() {
                 val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
                 intent.data = Uri.parse("package:$packageName")
                 startActivityForResult(intent, 102)
+            } else if (!isAccessibilityServiceEnabled()) {
+                Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                startActivityForResult(intent, 103)
             }
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 101 || requestCode == 102) {
+        if (requestCode == 101 || requestCode == 102 || requestCode == 103) {
             if (hasRequiredPermissions()) {
                 startKioskMode()
             } else {
@@ -106,7 +117,6 @@ class MainActivity : AppCompatActivity() {
         lockTitle = findViewById(R.id.lockTitle)
         lockImage = findViewById(R.id.lockImage)
 
-        // আপাতত হার্ডকোড করা টাইটেল
         lockTitle.text = "SYSTEM LOCKED"
         lockImage.visibility = View.GONE 
 
