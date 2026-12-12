@@ -21,20 +21,12 @@
             android:launchMode="singleInstance"
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:theme="@style/Theme.AppCompat.NoActionBar">
+            android:turnScreenOn="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Foreground Service যা অ্যাপকে টপ লেয়ারে রাখবে -->
-        <service
-            android:name="com.kiosk.control.KioskService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse" />
 
         <service
             android:name="com.kiosk.control.MyAccessibilityService"
@@ -60,6 +52,12 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- সার্ভিসটি exported="false" করা হলো, যাতে বাইরে থেকে কেউ কল করতে না পারে -->
+        <service
+            android:name="com.kiosk.control.KioskService"
+            android:enabled="true"
+            android:exported="false" />
 
     </application>
 </manifest>
