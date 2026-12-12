@@ -31,14 +31,14 @@ class KioskService : Service() {
         val notification: Notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, channelId)
                 .setContentTitle("System Security")
-                .setContentText("Protecting device...")
+                .setContentText("Active")
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
                 .setContentTitle("System Security")
-                .setContentText("Protecting device...")
+                .setContentText("Active")
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .build()
         }
