@@ -16,16 +16,15 @@ class MyAccessibilityService : AccessibilityService() {
             val packageName = event.packageName?.toString() ?: return
 
             // যদি ইউজার অন্য কোনো অ্যাপে যায় (হোম, রিসেন্ট, সেটিংস)
-            if (packageName != this.packageName && 
-                !packageName.contains("systemui")) {
+            if (packageName != this.packageName && !packageName.contains("systemui")) {
                 
-                // ৫০০ মিলিসেকেন্ড পর অ্যাপ আবার ফ্রন্টে আনবে
+                // ২00 মিলিসেকেন্ড পর অ্যাপ আবার ফ্রন্টে আনবে
                 handler.removeCallbacksAndMessages(null)
                 handler.postDelayed({
                     val intent = Intent(this, MainActivity::class.java)
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     startActivity(intent)
-                }, 500)
+                }, 200)
             }
         }
     }
