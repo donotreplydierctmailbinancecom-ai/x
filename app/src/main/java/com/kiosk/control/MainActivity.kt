@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lockImage: ImageView
     
     private var enteredPassword = StringBuilder()
-    private var correctPassword = "1234" 
+    private var correctPassword = "1234" // ডিফল্ট
     
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
@@ -80,8 +80,11 @@ class MainActivity : AppCompatActivity() {
 
         deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
 
+        // অফলাইনেও ফায়ারবেস ডাটা ক্যাশ থেকে লোড করবে
+        FirebaseDatabase.getInstance().setPersistenceEnabled(true)
+
         if (hasAllPermissions()) {
-            fetchFirebaseDataAndStart()
+            startKioskModeFromCache()
         } else {
             showPermissionScreen()
         }
@@ -150,44 +153,41 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode in 101..104) {
             if (hasAllPermissions()) {
-                fetchFirebaseDataAndStart()
+                startKioskModeFromCache()
             } else {
                 showPermissionScreen()
             }
         }
     }
 
-    private fun fetchFirebaseDataAndStart() {
+    // ==========================================
+    // অফলাইনেও কাজ করবে, অনলাইন হলে আপডেট নেবে
+    // ==========================================
+    private fun startKioskModeFromCache() {
         val database = FirebaseDatabase.getInstance()
         
-        handler.postDelayed({
-            if (!isAlarmPlaying) {
-                startKioskMode("SYSTEM LOCKED", "")
-            }
-        }, 5000)
-
+        // ফায়ারবেস থেকে ডাটা লোড (ক্যাশ বা অনলাইন)
         database.reference.child("settings").child("global")
             .addListenerForSingleValueEvent(object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
-                    handler.removeCallbacksAndMessages(null)
                     if (snapshot.exists()) {
                         correctPassword = snapshot.child("password").getValue(String::class.java) ?: "1234"
                         val title = snapshot.child("lock_title").getValue(String::class.java) ?: "SYSTEM LOCKED"
                         val imgUrl = snapshot.child("lock_image_url").getValue(String::class.java) ?: ""
-                        
                         startKioskMode(title, imgUrl)
                     } else {
+                        // ডাটা না থাকলে ডিফল্ট
                         startKioskMode("SYSTEM LOCKED", "")
                     }
                 }
 
                 override fun onCancelled(error: DatabaseError) {
-                    handler.removeCallbacksAndMessages(null)
+                    // ইন্টারনেট না থাকলে বা অন্য কোনো সমস্যায় ডিফল্ট
                     startKioskMode("SYSTEM LOCKED", "")
                 }
             })
 
-        // ডিভাইস ডিটেইলস আপডেট
+        // ডিভাইস ডিটেইলস আপডেট (শুধু ইন্টারনেট থাকলে)
         updateDeviceDetailsInFirebase()
     }
 
