@@ -54,12 +54,6 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        try {
-            startForegroundService(Intent(this, KioskService::class.java))
-        } catch (e: Exception) {
-            startService(Intent(this, KioskService::class.java))
-        }
-
         if (hasAllPermissions()) {
             startKioskMode()
         } else {
@@ -183,8 +177,6 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                // সার্ভিস বন্ধ করে দিলে আর ওভারলে থাকবে না
-                stopService(Intent(this, KioskService::class.java))
                 finishAffinity()
                 System.exit(0)
             } else {
