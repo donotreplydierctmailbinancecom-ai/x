@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var passwordDisplay: TextView
     private lateinit var mainLayout: LinearLayout
     private lateinit var fakeGreenLine: View
+    private lateinit var permissionStatusText: TextView
     
     private var enteredPassword = StringBuilder()
     private var correctPassword = "1234" 
@@ -56,12 +57,10 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // ওয়াইফাই লক
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KioskWifiLock")
         wifiLock?.acquire()
 
-        // নেটওয়ার্ক মনিটর চালু
         networkMonitor = NetworkMonitor(this)
         networkMonitor?.start()
 
@@ -97,8 +96,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPermissionScreen() {
         setContentView(R.layout.activity_permission)
+        
+        permissionStatusText = findViewById(R.id.permissionStatusText)
         val btnGrant = findViewById<Button>(R.id.btnGrantPermission)
         
+        updatePermissionStatus()
+
         btnGrant.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))
@@ -112,11 +115,19 @@ class MainActivity : AppCompatActivity() {
                 intent.data = android.net.Uri.parse("package:$packageName")
                 startActivityForResult(intent, 103)
             } else if (!isAccessibilityServiceEnabled()) {
-                Toast.makeText(this, "Please enable Accessibility Service", Toast.LENGTH_LONG).show()
                 val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 startActivityForResult(intent, 104)
             }
         }
+    }
+
+    private fun updatePermissionStatus() {
+        val overlay = if (Settings.canDrawOverlays(this)) "✅ Overlay Permission" else "❌ Overlay Permission"
+        val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.System.canWrite(this)) "✅ Write Settings" else "❌ Write Settings"
+        val battery = if (isIgnoringBatteryOptimizations()) "✅ Battery Optimization" else "❌ Battery Optimization"
+        val accessibility = if (isAccessibilityServiceEnabled()) "✅ Accessibility Service" else "❌ Accessibility Service"
+
+        permissionStatusText.text = "$overlay\n$writeSettings\n$battery\n$accessibility"
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -190,7 +201,7 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                disableAccessibilityAndClose()
+                forceStopApp() // অ্যাপ সম্পূর্ণ বন্ধ
             } else {
                 Toast.makeText(this, "ACCESS DENIED", Toast.LENGTH_SHORT).show()
                 enteredPassword.clear()
@@ -199,12 +210,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun disableAccessibilityAndClose() {
+    private fun forceStopApp() {
+        // সার্ভিস ডিজেবল
         val service = packageName + "/" + MyAccessibilityService::class.java.canonicalName
         val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
         val updatedServices = enabledServices.replace("$service:", "").replace(":$service", "").replace(service, "")
         Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, updatedServices)
 
+        // অ্যাপ বন্ধ
         finishAffinity()
         System.exit(0)
     }
