@@ -155,7 +155,9 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                showUnlockedScreen()
+                // পিন সঠিক হলে অ্যাপ সম্পূর্ণ বন্ধ (Kill) হয়ে যাবে
+                finishAffinity()
+                System.exit(0)
             } else {
                 Toast.makeText(this, "ACCESS DENIED", Toast.LENGTH_SHORT).show()
                 enteredPassword.clear()
@@ -233,10 +235,6 @@ class MainActivity : AppCompatActivity() {
         animator.duration = 1200
         animator.repeatCount = ObjectAnimator.INFINITE
         animator.start()
-    }
-
-    private fun showUnlockedScreen() {
-        setContentView(R.layout.activity_unlocked)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
