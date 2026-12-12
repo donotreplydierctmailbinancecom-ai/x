@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" />
+    <uses-permission android:name="android.permission.RESTART_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -42,6 +43,14 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- ফোরগ্রাউন্ড সার্ভিস (ফোন স্লিপ হলেও সচল রাখবে) -->
+        <service
+            android:name="com.kiosk.control.KioskService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <!-- বুট রিসিভার (রিস্টার্ট হলে অ্যাপ ও সার্ভিস চালু করবে) -->
         <receiver
             android:name="com.kiosk.control.BootReceiver"
             android:enabled="true"
