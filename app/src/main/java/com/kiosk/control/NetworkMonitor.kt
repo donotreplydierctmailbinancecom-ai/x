@@ -17,7 +17,7 @@ class NetworkMonitor(private val context: Context) {
         override fun run() {
             checkAndEnableNetwork()
             if (isRunning) {
-                handler.postDelayed(this, 2000) // প্রতি ২ সেকেন্ড পর চেক করবে
+                handler.postDelayed(this, 2000)
             }
         }
     }
@@ -36,22 +36,19 @@ class NetworkMonitor(private val context: Context) {
 
     private fun checkAndEnableNetwork() {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-
-        // ওয়াই-ফাই চেক
         val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+
+        // ওয়াই-ফাই বন্ধ থাকলে চালু করার চেষ্টা
         if (!wifiManager.isWifiEnabled) {
             wifiManager.isWifiEnabled = true
-            Toast.makeText(context, "Wi-Fi turned ON by Security System", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Wi-Fi turned ON", Toast.LENGTH_SHORT).show()
         }
 
-        // মোবাইল ডেটা চেক (শুধু চেক করবে, চালু করতে পারবে না)
+        // ইন্টারনেট চেক
         val network = cm.activeNetwork
         val capabilities = cm.getNetworkCapabilities(network)
         val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
-        if (!hasInternet) {
-            // ইন্টারনেট না থাকলে ডেটা চালু করার জন্য সেটিংসে পাঠানোর চেষ্টা
-            // (মোবাইল ডেটা সরাসরি চালু করার পারমিশন নেই)
-        }
+        // মোবাইল ডেটা চালু করার সরাসরি পারমিশন নেই, তবে ইন্টারনেট না থাকলে কিছুই করবে না
     }
 }
