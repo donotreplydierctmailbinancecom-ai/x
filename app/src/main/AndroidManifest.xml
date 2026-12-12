@@ -41,12 +41,8 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <service
-            android:name="com.kiosk.control.KioskService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse" />
-
+        <!-- KioskService বাদ দেওয়া হলো ক্র্যাশ এড়ানোর জন্য -->
+        
         <receiver
             android:name="com.kiosk.control.BootReceiver"
             android:enabled="true"
