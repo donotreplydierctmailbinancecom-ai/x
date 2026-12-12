@@ -57,8 +57,12 @@ class MainActivity : AppCompatActivity() {
 
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
-        // সার্ভিস চালু করা যাতে টপ লেয়ারে থাকে
-        startService(Intent(this, KioskService::class.java))
+        // শুধুমাত্র একবার সার্ভিস চালু করব
+        try {
+            startService(Intent(this, KioskService::class.java))
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
 
         if (hasRequiredPermissions()) {
             startKioskMode()
@@ -86,7 +90,6 @@ class MainActivity : AppCompatActivity() {
         
         btnGrant.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                // ওভারলে পারমিশন না থাকলে সরাসরি সেটিংসে পাঠাবে
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivityForResult(intent, 101)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
@@ -159,7 +162,6 @@ class MainActivity : AppCompatActivity() {
             if (enteredPassword.toString() == correctPassword) {
                 isUnlocked = true
                 stopAllAlarms()
-                // অ্যাপ সম্পূর্ণ বন্ধ
                 finishAffinity()
                 System.exit(0)
             } else {
@@ -184,10 +186,7 @@ class MainActivity : AppCompatActivity() {
             )
 
             val mediaId = resources.getIdentifier("siren", "raw", packageName)
-            if (mediaId == 0) {
-                Toast.makeText(this, "Audio file missing in res/raw", Toast.LENGTH_SHORT).show()
-                return
-            }
+            if (mediaId == 0) return
 
             mediaPlayer = MediaPlayer.create(this, mediaId)
             mediaPlayer?.isLooping = true
