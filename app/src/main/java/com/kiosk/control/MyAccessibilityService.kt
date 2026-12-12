@@ -3,30 +3,34 @@ package com.kiosk.control
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Toast
 
 class MyAccessibilityService : AccessibilityService() {
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-    }
+    private val handler = Handler(Looper.getMainLooper())
+    private var isAppOpen = false
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val packageName = event.packageName?.toString() ?: return
 
-            // ফোনের সেটিংস, systemui বা আমাদের অ্যাপ হলে কিছু করবে না
-            if (packageName != this.packageName && 
-                !packageName.contains("settings") && 
-                !packageName.contains("systemui") &&
-                !packageName.contains("launcher")) {
+            // যদি ইউজার আমাদের অ্যাপে থাকে, তবে কিছু করবে না
+            if (packageName == this.packageName) {
+                isAppOpen = true
+                return
+            }
 
-                // অ্যাপ থেকে বের হলে আবার মেইন অ্যাক্টিভিটি চালু করবে
-                val intent = Intent(this, MainActivity::class.java)
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                startActivity(intent)
+            // যদি অন্য কোনো অ্যাপে যায় (হোম বা রিসেন্ট), তবে ১ সেকেন্ড পর অ্যাপ ফিরিয়ে আনবে
+            if (!isAppOpen && packageName != "com.android.systemui" && !packageName.contains("settings")) {
+                handler.removeCallbacksAndMessages(null)
+                handler.postDelayed({
+                    val intent = Intent(this, MainActivity::class.java)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    startActivity(intent)
+                }, 1000) // ১ সেকেন্ড delay
             }
         }
     }
@@ -41,7 +45,7 @@ class MyAccessibilityService : AccessibilityService() {
                 KeyEvent.KEYCODE_VOLUME_DOWN,
                 KeyEvent.KEYCODE_VOLUME_MUTE,
                 KeyEvent.KEYCODE_APP_SWITCH -> {
-                    return true // কনজিউম করে ফেলবে
+                    return true
                 }
             }
         }
