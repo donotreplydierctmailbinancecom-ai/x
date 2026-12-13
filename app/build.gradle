@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId "com.kiosk.control"
         minSdk 26
-        targetSdk 34
+        targetSdk 32 // Restricted Settings বাইপাস করার জন্য 32 করা হলো
         versionCode 1
         versionName "1.0"
     }
